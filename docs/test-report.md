@@ -16,7 +16,7 @@
 - Local npm run lint and npm run build were not run because the local workspace lacked dependencies and registry access. Render’s production build succeeded after two TypeScript/JSX fixes.
 - Firebase email/password and Google authentication, phone verification, Cloudinary upload, EmailJS, Meta WhatsApp, Razorpay test-mode payment and webhook flows, and the Velona AI request were not exercised because provider credentials and staging configuration are not present.
 - The Render service currently has no marketplace provider credentials, so public users cannot complete those flows yet.
-- The shop.mpoxel.in Render custom-domain plan is awaiting approval and DNS has not been switched from GitHub Pages.
+- The Render custom-domain plan is approved and public DNS resolvers return a CNAME to block-marketplace.onrender.com. A browser check still returned the previous GitHub Pages 404, so end-to-end domain routing and TLS are not yet confirmed.
 - Render’s install output reported 8 moderate dependency advisories. They have not been automatically changed; review them with npm audit before enabling production payments.
 
 ## Next verification step

@@ -117,7 +117,7 @@ export default function Marketplace() {
   const [adminData, setAdminData] = useState<Record<string, unknown> | null>(null);
 
   useEffect(() => {
-    if (!auth) { setLoading(false); setError("Connect Firebase in .env.local to enable sign-in and live marketplace data."); return; }
+    if (!auth) { setLoading(false); setError("Sign-in and live listings are temporarily unavailable while setup is completed."); return; }
     return onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       if (!nextUser) { setProfile(null); setLoading(false); return; }
@@ -396,7 +396,7 @@ export default function Marketplace() {
 
       {error && <div className="notice error" role="alert"><span>{error}</span><button onClick={() => setError("")} aria-label="Dismiss error">×</button></div>}
       {notice && <div className="notice success" role="status"><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss notice">×</button></div>}
-      {!firebaseReady && <div className="setup-banner">Connect Firebase settings in <code>.env.local</code> to sign in and publish live listings.</div>}
+      {!firebaseReady && <div className="setup-banner">Sign-in and live listing features are being set up. Please try again soon.</div>}
 
       <nav className="tabs" aria-label="Main navigation">
         {["home", "messages", "orders", "account"].map((item) => <button key={item} className={tab === item ? "tab active" : "tab"} onClick={() => setTab(item)}>{item === "home" ? "Explore" : item === "messages" ? "Chats" : item === "orders" ? "Orders" : "My account"}{item === "messages" && chats.some((x) => x.unread) ? <i className="unread-dot" /> : null}</button>)}
