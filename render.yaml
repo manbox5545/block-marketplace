@@ -2,7 +2,10 @@ services:
   - type: web
     name: block-marketplace
     runtime: node
+    region: singapore
     plan: free
+    domains:
+      - shop.mpoxel.in
     buildCommand: npm install && npm run build
     startCommand: npm run start
     healthCheckPath: /api/market?view=health
