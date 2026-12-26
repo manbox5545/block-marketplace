@@ -116,8 +116,14 @@ See [`docs/test-report.md`](docs/test-report.md) for the exact local results and
 
 ## Staging and deployment
 
-`render.yaml` describes a standalone Node web service. Create a new Render service from this project or a new repository; do not point it at the existing chat production service. Add every environment variable in Render’s secret settings, use test-mode Razorpay keys, configure the staging webhook URL, then deploy and run the test commands above. Test email delivery, signed uploads, failed and captured promotion payments, subscription cancellation/expiry, chat phone filters, a reported-chat admin review, pickup OTP, and accepted/declined delivery jobs before switching any live payment credentials. Production deployment and external account changes require explicit confirmation.
+`render.yaml` describes the separate Node web service deployed from this public repository. The current Render service is live at https://block-marketplace.onrender.com. Git pushes to `main` deploy automatically.
+
+The web service currently has no marketplace provider credentials configured. Its health endpoint and Next.js process are live, but Firebase-backed registration and marketplace data, Cloudinary uploads, EmailJS, Razorpay, WhatsApp, and the AI helper need their provider settings before those flows can work. Add the values from `.env.example` in Render’s Environment page. Configure Firebase Auth authorized domains and deploy `firestore.rules` plus `firestore.indexes.json` to the selected Firebase project. Use Razorpay test credentials and a staging webhook first, then complete the end-to-end checks below before enabling live payments.
+
+The custom-domain change for `shop.mpoxel.in` is waiting for Render plan approval. After it is applied, set the DNS record `shop` to a CNAME for `block-marketplace.onrender.com`, remove the old `manbox5545.github.io` target and any AAAA record for `shop`, then verify the domain in Render. Set `APP_PUBLIC_URL=https://shop.mpoxel.in` after the DNS cutover.
+
+Test email delivery, signed uploads, failed and captured promotion payments, subscription cancellation/expiry, chat phone filters, a reported-chat admin review, pickup OTP, and accepted/declined delivery jobs before switching any live payment credentials.
 
 ## Known integration boundary
 
-There is no production configuration in this workspace. Admin approval, phone/SMS delivery, EmailJS delivery, Cloudinary uploads, Razorpay transactions/webhooks, and WhatsApp template delivery stay inactive until their credentials and provider settings are supplied. The app includes the server routes and setup steps but has not been deployed or signed into any external account.
+This is a deployed application shell, not a fully configured production marketplace yet. Admin approval, phone/SMS delivery, EmailJS delivery, Cloudinary uploads, Razorpay transactions/webhooks, and WhatsApp template delivery stay inactive until credentials and provider settings are supplied. The external service flows have not been exercised with staging accounts.
