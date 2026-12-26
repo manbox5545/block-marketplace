@@ -1,22 +1,24 @@
-# Local verification report
+# Verification report
 
 **Date:** 26 December 2026  
-**Scope:** Separate marketplace project in this workspace. No production repository or external account was changed.
+**Scope:** Separate marketplace project in the public repository. The existing chat production repository was not modified.
 
 ## Passed
 
-- `npm test`: 6 tests passed, 0 failed.
-- The security tests cover Indian phone-number redaction (including English and Hindi number words), OTP/PIN/link/off-platform message blocking, image metadata limits, Razorpay signature checks, and captured INR payment matching.
-- `firestore.indexes.json` parses as valid JSON.
-- Manual review covered server-side authentication checks, Firestore rules, private phone and pickup fields, payment verification, admin authorization, and delivery partner access boundaries.
+- Local npm test: 6 tests passed, 0 failed.
+- Security tests cover Indian phone-number redaction (including English and Hindi number words), OTP/PIN/link/off-platform message blocking, image metadata limits, Razorpay signature checks, and captured INR payment matching.
+- firestore.indexes.json parses as valid JSON.
+- Manual review covered server-side authentication checks, Firestore rules, private phone and pickup fields, payment verification, admin authorization, and delivery-partner access boundaries.
+- Render successfully built and deployed commit b76d4fc6c5868d81a3ea5c1f0a9da51c5e6f62d3; the Next.js process reported Ready and the service is live at https://block-marketplace.onrender.com.
 
-## Blocked or not run
+## Not run or still blocked
 
-- `npm run lint` could not start because `eslint` is not installed in the workspace.
-- `npm run build` could not start because `next` is not installed. Dependency installation was unavailable: the npm registry could not be reached and the offline cache did not contain the required packages.
-- Firebase email/password and Google authentication, phone verification, Cloudinary upload, EmailJS, Meta WhatsApp, Razorpay test-mode payment and webhook flows, and the Velona AI request were not exercised because no staging credentials or provider configuration are present.
-- No production deployment or live account action was performed.
+- Local npm run lint and npm run build were not run because the local workspace lacked dependencies and registry access. Render’s production build succeeded after two TypeScript/JSX fixes.
+- Firebase email/password and Google authentication, phone verification, Cloudinary upload, EmailJS, Meta WhatsApp, Razorpay test-mode payment and webhook flows, and the Velona AI request were not exercised because provider credentials and staging configuration are not present.
+- The Render service currently has no marketplace provider credentials, so public users cannot complete those flows yet.
+- The shop.mpoxel.in Render custom-domain plan is awaiting approval and DNS has not been switched from GitHub Pages.
+- Render’s install output reported 8 moderate dependency advisories. They have not been automatically changed; review them with npm audit before enabling production payments.
 
 ## Next verification step
 
-After network access and staging credentials are available, run `npm install`, `npm test`, `npm run lint`, and `npm run build`. Then execute the staging cases in the project README using test-mode payment credentials and test accounts before considering a production deployment.
+Configure provider secrets in Render and Firebase, apply the Firestore rules/indexes, then run npm test, npm run lint, and npm run build. Use staging accounts and Razorpay test mode to verify registration, listings, uploads, email, failed and captured promotion payments, subscription cancellation/expiry, chat redaction, reported-chat review, pickup OTP, and accepted/declined delivery jobs. After Render approves the custom-domain change, update DNS and verify TLS before announcing the URL as live.
