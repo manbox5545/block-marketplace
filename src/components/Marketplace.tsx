@@ -136,7 +136,7 @@ export default function Marketplace() {
       const params = new URLSearchParams({ view: "listings" });
       if (search.trim()) params.set("q", search.trim());
       if (category !== "All") params.set("category", category);
-      const response = await fetch(`/api/marketRs ${params}`, { cache: "no-store" });
+      const response = await fetch(`/api/market?${params.toString()}`, { cache: "no-store" });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Listings could not load.");
       setListings(result.listings || []);
