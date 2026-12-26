@@ -12,13 +12,13 @@ A mobile-first marketplace for nearby first-hand and second-hand items, private 
 - **EmailJS** is called server-side for operational notifications. **WhatsApp Cloud API** sends a seller-only order template without buyer contact information.
 - **Velona GPT-6 Luna** is used only when the seller asks for help rewriting a listing description. The prompt says not to invent item facts.
 
-The payment repository inspected before this build uses a Python WSGI API, Firebase Admin/Firestore, server-created Razorpay orders, signed webhook intake, a second server-side Razorpay payment fetch, and separate subscription lifecycle synchronization. This app carries those checks into an isolated Next.js service; no production repository was edited.
+The payment repository inspected before this build uses a Python WSGI API, Firebase Admin/Firestore, server-created Razorpay orders, signed webhook intake, a second server-side Razorpay payment fetch, and separate subscription lifecycle synchronization. This app carries those checks into its own Next.js service. The existing chat production repository and API were left unchanged.
 
 ## Run locally
 
 1. Use Node.js 20.9 or newer.
 2. Copy `.env.example` to `.env.local` and fill the server and Firebase web settings.
-3. Enable Email/Password and Google in Firebase Authentication. Enable Phone only if you want the optional phone-verification flow. Add the local and staging app domains to Firebase’s authorized domains.
+3. Enable Email/Password and Google in Firebase Authentication. Enable Phone only if you want the optional phone-verification flow. Add the local and staging app domains to Firebase's authorized domains.
 4. Create Firestore and apply `firestore.rules` and `firestore.indexes.json`.
 5. Create a Cloudinary account and configure a signed upload preset limited to JPG, PNG, WebP and AVIF files up to 8 MB. Set the server-only API secret and preset name.
 6. Set up the EmailJS service and template using the variables in the table below.
@@ -66,7 +66,7 @@ If Firebase server settings are missing, the browser shows a setup message and s
 | `VELONA_BASE_URL` | Defaults to `https://velona.in/v1` | No |
 | `VELONA_MODEL` | Defaults to `openai/gpt-6-luna` | No |
 
-Keep secrets in the host’s secret environment settings. Never commit `.env.local` or service account JSON.
+Keep secrets in the host's secret environment settings. Never commit `.env.local` or service account JSON.
 
 ## EmailJS template
 
@@ -74,11 +74,11 @@ Create one operational template addressed to `{{to_email}}`. Use `{{event_name}}
 
 ## WhatsApp template
 
-Create and approve the template named in `WHATSAPP_ORDER_TEMPLATE` with two body parameters. The copy should say that an order was placed for the item in parameter 1, and tell the seller to open the app and chat there using parameter 2. Do not include a buyer name or phone number. The API sends only to the seller’s private saved phone number; if WhatsApp is not configured, the app notification and EmailJS event still occur.
+Create and approve the template named in `WHATSAPP_ORDER_TEMPLATE` with two body parameters. The copy should say that an order was placed for the item in parameter 1, and tell the seller to open the app and chat there using parameter 2. Do not include a buyer name or phone number. The API sends only to the seller's private saved phone number; if WhatsApp is not configured, the app notification and EmailJS event still occur.
 
 ## Razorpay setup
 
-Use the existing merchant account credentials in the new server environment, but keep this app’s webhook URL and secret separate from the existing chat service. Use Razorpay test mode and a staging Firebase project first. Subscribe the webhook to:
+Use the existing merchant account credentials in the new server environment, but keep this app's webhook URL and secret separate from the existing chat service. Use Razorpay test mode and a staging Firebase project first. Subscribe the webhook to:
 
 - `payment.captured`
 - `payment.failed`
@@ -92,9 +92,9 @@ Use the existing merchant account credentials in the new server environment, but
 - `subscription.cancelled`
 - `subscription.completed`
 
-The ₹40 promotion is a server-created INR order for 4,000 paise. The ₹137 membership uses a server-created monthly plan for 13,700 paise. A frontend callback alone never activates either item. The server verifies the callback signature, fetches payment/subscription state from Razorpay, checks amount/currency/capture/refund state, and uses idempotent Firestore records. Webhooks are HMAC checked and deduplicated. A pending or failed payment does not activate a badge or ad boost.
+The ?40 promotion is a server-created INR order for 4,000 paise. The ?137 membership uses a server-created monthly plan for 13,700 paise. A frontend callback alone never activates either item. The server verifies the callback signature, fetches payment/subscription state from Razorpay, checks amount/currency/capture/refund state, and uses idempotent Firestore records. Webhooks are HMAC checked and deduplicated. A pending or failed payment does not activate a badge or ad boost.
 
-Cancellation stops the membership’s next renewal and retains verified access through its provider expiry. The Terms page explains that promotion runs for two days after verification, a captured but unactivated promotion should be reported to support, and elapsed promoted time is not refundable. Membership cancellation does not automatically refund the current paid period. Payment-provider disputes and failed activation are handled through support.
+Cancellation stops the membership's next renewal and retains verified access through its provider expiry. The Terms page explains that promotion runs for two days after verification, a captured but unactivated promotion should be reported to support, and elapsed promoted time is not refundable. Membership cancellation does not automatically refund the current paid period. Payment-provider disputes and failed activation are handled through support.
 
 ## Data model and access
 
@@ -110,20 +110,19 @@ npm run lint
 npm run build
 ```
 
-The unit suite covers Indian-number redaction, number words, safety blocking, image limits, Razorpay signature validation, and captured-payment matching. Full Firebase, Cloudinary, EmailJS, Meta, and Razorpay checkout/webhook flows require staging credentials and an approved test webhook; they cannot be exercised against external accounts from this local build. Do not deploy this project to production until those staging checks and admin configuration are complete.
+The unit suite covers Indian-number redaction, number words, safety blocking, image limits, Razorpay signature validation, and captured-payment matching. The live homepage and listings API have also been checked. Provider test flows still require Cloudinary, EmailJS, WhatsApp, and Razorpay credentials and a configured admin UID; see [`docs/test-report.md`](docs/test-report.md) for the current live status and unverified flows.
 
-See [`docs/test-report.md`](docs/test-report.md) for the exact local results and blocked checks.
+See [`docs/test-report.md`](docs/test-report.md) for the latest deployment checks and blocked flows.
 
 ## Staging and deployment
 
-`render.yaml` describes the separate Node web service deployed from this public repository. The current Render service is live at https://block-marketplace.onrender.com. Git pushes to `main` deploy automatically.
+`render.yaml` describes a standalone Node web service. The marketplace service is deployed separately from the existing chat service and auto-deploys from this repository's `main` branch. Add provider values only in Render's secret settings. Test email delivery, signed uploads, failed and captured promotion payments, subscription cancellation/expiry, chat phone filters, a reported-chat admin review, pickup OTP, and accepted/declined delivery jobs before enabling live payment credentials.
 
-The web service currently has no marketplace provider credentials configured. Its health endpoint and Next.js process are live, but Firebase-backed registration and marketplace data, Cloudinary uploads, EmailJS, Razorpay, WhatsApp, and the AI helper need their provider settings before those flows can work. Add the values from `.env.example` in Render’s Environment page. Configure Firebase Auth authorized domains and deploy `firestore.rules` plus `firestore.indexes.json` to the selected Firebase project. Use Razorpay test credentials and a staging webhook first, then complete the end-to-end checks below before enabling live payments.
+## Live configuration status
 
-The custom domain has been attached to the Render service, and public DNS resolvers report a CNAME from `shop.mpoxel.in` to `block-marketplace.onrender.com`. `APP_PUBLIC_URL` is set to `https://shop.mpoxel.in`. A browser check still showed the previous GitHub Pages 404 even though public DNS points to Render, so end-to-end domain routing and TLS still need a final check after DNS caches update. If it persists, verify `shop.mpoxel.in` in the Render service’s Custom Domains settings.
+The public app is deployed at `https://shop.mpoxel.in`. Firebase email/password authentication, Firebase Admin access, Firestore in Mumbai, and the required composite indexes are configured. The browser rules deny direct Firestore access.
 
-Test email delivery, signed uploads, failed and captured promotion payments, subscription cancellation/expiry, chat phone filters, a reported-chat admin review, pickup OTP, and accepted/declined delivery jobs before switching any live payment credentials.
+The following Render values are still required before their features work: `ADMIN_UIDS`; `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and a marketplace-specific `RAZORPAY_WEBHOOK_SECRET`; `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, and `CLOUDINARY_UPLOAD_PRESET`; the five `EMAILJS_*`/`ADMIN_NOTIFY_EMAIL` values; `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, and `WHATSAPP_GRAPH_VERSION`; and `VELONA_API_KEY` for the optional GPT-6 Luna helper. Until configured, uploads, paid promotion and membership, email and WhatsApp notices, owner-admin actions, and AI description help are unavailable.
 
-## Known integration boundary
+No account signup, provider payment, file upload, email, WhatsApp delivery, delivery job, admin action, or account deletion was executed as part of this verification. See [`docs/test-report.md`](docs/test-report.md) for what was checked and what remains unverified.
 
-This is a deployed application shell, not a fully configured production marketplace yet. Admin approval, phone/SMS delivery, EmailJS delivery, Cloudinary uploads, Razorpay transactions/webhooks, and WhatsApp template delivery stay inactive until credentials and provider settings are supplied. The external service flows have not been exercised with staging accounts.
