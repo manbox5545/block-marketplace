@@ -326,7 +326,7 @@ export default function Marketplace() {
     if (!ready) return;
     try {
       await loadRazorpay();
-      const RazorpayCtor = (window as Window & { Razorpay: new (options: Record<string, unknown>) => { open: () => void } }).Razorpay;
+      const RazorpayCtor = (window as unknown as { Razorpay: new (options: Record<string, unknown>) => { open: () => void } }).Razorpay;
       const checkout = new RazorpayCtor({
         key: ready.key, order_id: ready.order_id, amount: ready.amount, currency: ready.currency,
         name: "Block Market", description: "Promoted listing · 2 days · ₹40",
@@ -346,7 +346,7 @@ export default function Marketplace() {
     try {
       const ready = await api("membership.create");
       await loadRazorpay();
-      const RazorpayCtor = (window as Window & { Razorpay: new (options: Record<string, unknown>) => { open: () => void } }).Razorpay;
+      const RazorpayCtor = (window as unknown as { Razorpay: new (options: Record<string, unknown>) => { open: () => void } }).Razorpay;
       const checkout = new RazorpayCtor({
         key: ready.key, subscription_id: ready.subscription_id, name: "Block Market",
         description: "Trusted membership · ₹137 per month",

@@ -9,9 +9,15 @@ function adminApp() {
   if (getApps().length) return getApps()[0];
   const raw = process.env.FIREBASE_ADMIN_JSON;
   if (!raw) throw new Error("Firebase server credentials are not configured.");
-  const account = JSON.parse(raw) as { project_id: string; client_email: string; private_key: string };
-  account.private_key = account.private_key.replace(/\\n/g, "\n");
-  return initializeApp({ credential: cert(account) });
+  const account = JSON.parse(raw) as {
+    project_id?: string; client_email?: string; private_key?: string;
+    projectId?: string; clientEmail?: string; privateKey?: string;
+  };
+  const projectId = account.project_id || account.projectId;
+  const clientEmail = account.client_email || account.clientEmail;
+  const privateKey = (account.private_key || account.privateKey || "").replace(/\\n/g, "\n");
+  if (!projectId || !clientEmail || !privateKey) throw new Error("Firebase Admin credentials are invalid.");
+  return initializeApp({ credential: cert({ projectId, clientEmail, privateKey }) });
 }
 
 export function db() {
