@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Browser clients use Firebase Authentication only. All marketplace data
+    // reads and writes go through server routes that verify the ID token.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
