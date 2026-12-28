@@ -50,16 +50,6 @@ services:
         sync: false
       - key: ADMIN_NOTIFY_EMAIL
         sync: false
-      - key: WHATSAPP_ACCESS_TOKEN
-        sync: false
-      - key: WHATSAPP_PHONE_NUMBER_ID
-        sync: false
-      - key: WHATSAPP_GRAPH_VERSION
-        sync: false
-      - key: WHATSAPP_ORDER_TEMPLATE
-        value: marketplace_order_alert
-      - key: APP_PUBLIC_URL
-        sync: false
       - key: VELONA_API_KEY
         sync: false
       - key: VELONA_BASE_URL
