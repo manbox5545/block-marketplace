@@ -7,7 +7,7 @@ A mobile-first marketplace for nearby first-hand and second-hand items, private 
 - **Next.js 16 App Router** serves the browser UI and server-only marketplace API routes.
 - **Firebase Authentication** handles email/password, Google sign-in, and optional linked phone verification. The browser does not read or write Firestore directly.
 - **Firebase Admin + Firestore** store profiles, listings, private contact/pickup details, payments, orders, chats, delivery jobs, moderation records, and audit logs. Firestore client rules deny all direct access.
-- **Cloudinary** receives signed browser uploads through a restricted upload preset. The server verifies ownership folder, image type, byte size, and dimensions before accepting references.
+- **Cloudinary** receives server-signed browser uploads. A signed upload preset is optional; the server limits the signed parameters to a per-user folder and verifies ownership, image type, byte size, and dimensions before accepting references.
 - **Razorpay** uses the same server-side order, signature, payment re-fetch, monthly plan/subscription, and signed-webhook pattern found in `manbox5545/chat`. This app has separate collections and item prices; it does not call or change the production chat API.
 - **EmailJS** is called server-side for operational notifications. **WhatsApp Cloud API** sends a seller-only order template without buyer contact information.
 - **Velona GPT-6 Luna** is used only when the seller asks for help rewriting a listing description. The prompt says not to invent item facts.
@@ -20,7 +20,7 @@ The payment repository inspected before this build uses a Python WSGI API, Fireb
 2. Copy `.env.example` to `.env.local` and fill the server and Firebase web settings.
 3. Enable Email/Password and Google in Firebase Authentication. Enable Phone only if you want the optional phone-verification flow. Add the local and staging app domains to Firebase's authorized domains.
 4. Create Firestore and apply `firestore.rules` and `firestore.indexes.json`.
-5. Create a Cloudinary account and configure a signed upload preset limited to JPG, PNG, WebP and AVIF files up to 8 MB. Set the server-only API secret and preset name.
+5. Create a Cloudinary account and set the server-side cloud name, API key, and API secret. A signed upload preset is optional; if you use one, configure it as signed.
 6. Set up the EmailJS service and template using the variables in the table below.
 7. Use Razorpay test credentials first. Add the staging webhook URL `/api/razorpay/webhook`, secret, and events listed below.
 8. Set `ADMIN_UIDS` to a comma-separated list of Firebase UIDs after those accounts have registered. This is server-only; there is no frontend admin password.
@@ -45,13 +45,14 @@ If Firebase server settings are missing, the browser shows a setup message and s
 | `NEXT_PUBLIC_FIREBASE_APP_ID` | Firebase web app ID | Yes |
 | `FIREBASE_ADMIN_JSON` | Firebase Admin service account JSON | No |
 | `ADMIN_UIDS` | Authorized admin Firebase UIDs | No |
+| `ADMIN_EMAILS` | Comma-separated verified Firebase admin emails | No |
 | `RAZORPAY_KEY_ID` | Existing merchant public checkout key | No, returned only for checkout when configured |
 | `RAZORPAY_KEY_SECRET` | Razorpay API and payment-signature secret | No |
 | `RAZORPAY_WEBHOOK_SECRET` | Razorpay webhook verification secret | No |
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary account | Server route response only |
 | `CLOUDINARY_API_KEY` | Signed upload identifier | Returned with signed upload parameters |
 | `CLOUDINARY_API_SECRET` | Cloudinary signature secret | No |
-| `CLOUDINARY_UPLOAD_PRESET` | Restricted signed preset (8 MB and supported image formats) | No |
+| `CLOUDINARY_UPLOAD_PRESET` | Optional signed upload preset | No |
 | `EMAILJS_SERVICE_ID` | EmailJS service | No |
 | `EMAILJS_TEMPLATE_ID` | EmailJS operational event template | No |
 | `EMAILJS_PUBLIC_KEY` | EmailJS API user ID | No; this app calls EmailJS from the server |
@@ -98,7 +99,7 @@ Cancellation stops the membership's next renewal and retains verified access thr
 
 ## Data model and access
 
-See [`docs/data-model.md`](docs/data-model.md). All marketplace records are accessed through server routes with verified Firebase ID tokens. `firestore.rules` denies browser reads and writes. Admin routes require a Firebase admin custom claim or a UID in `ADMIN_UIDS`.
+See [`docs/data-model.md`](docs/data-model.md). All marketplace records are accessed through server routes with verified Firebase ID tokens. `firestore.rules` denies browser reads and writes. Admin routes require a Firebase admin custom claim, a UID in `ADMIN_UIDS`, or an exact verified Firebase email in `ADMIN_EMAILS` or `ADMIN_NOTIFY_EMAIL`.
 
 ## Verification
 
