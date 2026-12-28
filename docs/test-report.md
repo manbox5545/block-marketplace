@@ -18,7 +18,7 @@
 ## Blockers and unverified flows
 
 - The live service still runs the `main` branch; the review changes are not live.
-- `RAZORPAY_WEBHOOK_SECRET` is absent from the Render service. Payment callbacks perform a server-side Razorpay check, but the signed webhook path remains disabled until this secret is configured. Subscription lifecycle and payment-event email processing therefore remain incomplete.
+- The marketplace webhook is enabled in Razorpay for 11 payment and subscription events, and `RAZORPAY_WEBHOOK_SECRET` has been saved in Render without deploying. Delivery/signature verification has not been tested against the deployed endpoint yet.
 - Seller WhatsApp automation was removed by request. Order placement creates a private buyer-seller chat with an unread “Order placed” system message; when a seller returns, the unread order chat opens and identifies the buyer. The admin order email includes the seller’s private phone number for manual WhatsApp follow-up. It never includes the buyer’s phone number.
 - EmailJS settings are present, but no real notification event was triggered, so delivery to the inbox is not verified. The EmailJS template must include `{{seller_name}}` and `{{seller_phone}}` for the private manual-follow-up details to render.
 - Admin authorization was unit-tested, but no Firebase account session or admin dashboard flow was run. The verified email must match the configured admin email after these changes are deployed.
@@ -28,9 +28,8 @@
 
 ## Needed before production-ready
 
-1. Configure a marketplace webhook in Razorpay for `https://shop.mpoxel.in/api/razorpay/webhook`, create a webhook secret, and add it to Render as `RAZORPAY_WEBHOOK_SECRET`.
-2. Add `{{seller_name}}` and `{{seller_phone}}` to the existing EmailJS template so manual order-follow-up details appear in the admin email.
-3. Review and merge the code branch, then set Render's existing `NODE_VERSION` environment variable to `24.24.0`. The current main branch's `render.yaml` pins 20.9.0; the live value was not exposed by the name-only audit.
-4. Build and deploy after confirmation, verify the detailed health response, then run provider-backed staging checks before accepting live payments.
+1. Add `{{seller_name}}` and `{{seller_phone}}` to the existing EmailJS template so manual order-follow-up details appear in the admin email.
+2. Verify that the deployed webhook accepts Razorpay's signed events and that subscription/payment status emails are recorded.
+3. Test the full Next.js build, lint, and the order-chat UI against a staging Firebase environment; the local workspace does not contain the complete app or its dependencies.
 
-No production merge, Render environment change, or deployment was made during this audit.
+The webhook secret and `NODE_VERSION=24.24.0` were saved in Render without a deploy. Production code has not yet been merged or deployed.
