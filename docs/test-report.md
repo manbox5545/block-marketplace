@@ -1,30 +1,36 @@
-# Deployment verification report
+# Marketplace readiness report
 
-**Date:** 26 December 2026  
-**Live app:** https://shop.mpoxel.in  
-**Live GitHub commit:** `7f6c64b889ffcd6d4dc2ec9daf23af14b6e0c71a`
+**Checked:** 28 December 2026  
+**Public app:** https://shop.mpoxel.in  
+**Live source commit:** `d674411ed246cd787a06510318f65248e7dacb94`  
+**Latest Render deploy:** `dep-dcp43qjtqb8s739mpqtg` — live  
+**Review branch:** `codex/marketplace-production-readiness` — not deployed
 
-## Passed
+## Checks completed
 
-- The Render build and deployment for the commit above completed successfully.
-- Live browser check: the homepage loads and the listings request reaches the empty state without the prior JSON parsing error.
-- Live API check: Firebase Admin is configured; the listings endpoint returns an empty list when there are no active listings.
-- Firestore is provisioned in Mumbai and all nine required composite indexes are enabled. Browser Firestore rules deny direct reads and writes; marketplace access uses authenticated server routes.
-- `npm test`: 6 tests passed, 0 failed. Coverage includes Indian phone-number redaction and number words, OTP/PIN/link/off-platform message blocking, image metadata limits, Razorpay signature validation, and captured INR payment matching.
-- Manual review covered server-side token checks, payment verification, private contact and pickup fields, admin authorization checks, and delivery-partner access boundaries.
+- The live homepage loaded and reached the empty-listings state.
+- The live health route returned `status: ok` and reported Firebase, Razorpay, and Cloudinary as configured. The live check does not inspect all required provider settings.
+- A Render variable-name audit found Firebase, Razorpay key/secret, Cloudinary credentials, EmailJS settings, the notification email, and the GPT-6 Luna key. Values were not read or printed.
+- The existing security unit tests and new readiness tests passed on Node.js 24.24.0: 11 passed, 0 failed.
+- The review branch makes signed Cloudinary uploads work without an upload preset, exposes per-provider readiness booleans, and permits admin access through a matching verified Firebase email in `ADMIN_EMAILS` or `ADMIN_NOTIFY_EMAIL`, while preserving UID and Firebase custom-claim access.
+- The review branch pins Render and the package engine to Node.js 24.24.0.
 
-## Not ready or not verified
+## Blockers and unverified flows
 
-- Razorpay is not configured on the marketplace service. Promotion and membership checkout cannot run until its credentials and a marketplace webhook are configured.
-- Cloudinary is not configured. Profile, listing, and chat image uploads are unavailable.
-- EmailJS and WhatsApp Cloud API are not configured. Email notifications and seller WhatsApp alerts cannot be delivered.
-- `ADMIN_UIDS` is not configured, so an owner admin account is not yet authorized for the admin dashboard.
-- The optional GPT-6 Luna listing helper is unavailable until `VELONA_API_KEY` is configured.
-- Google sign-in and phone verification were not tested. Email/password is enabled, but no end-to-end account session was created for this check.
-- Local lint was not run because dependencies are not installed in this workspace. The Render production build passed, but that does not replace lint or full integration testing.
-- No payment, subscription, image upload, email, WhatsApp, delivery, admin moderation, or account-deletion flow was executed against provider test accounts.
+- The live service still runs the `main` branch; the review changes are not live.
+- `RAZORPAY_WEBHOOK_SECRET` is absent from the Render service. Payment callbacks perform a server-side Razorpay check, but the signed webhook path remains disabled until this secret is configured. Subscription lifecycle and payment-event email processing therefore remain incomplete.
+- `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, and `WHATSAPP_GRAPH_VERSION` are absent. Seller WhatsApp order alerts are unavailable.
+- EmailJS settings are present, but no real notification event was triggered, so delivery to the inbox is not verified.
+- Admin authorization was unit-tested, but no Firebase account session or admin dashboard flow was run. The verified email must match the configured admin email after these changes are deployed.
+- Google sign-in and phone verification were not tested.
+- No real or test-mode photo upload, paid checkout, subscription renewal/cancellation, listing review, buyer-seller chat, order pickup OTP, delivery job, report review, or account deletion was executed.
+- The latest Render build passed for the live main commit, but the review branch has not had a full Next.js build or lint run. The audit workspace does not contain the complete repository or installed app dependencies.
 
-## Next verification step
+## Needed before production-ready
 
-Add the missing server-side provider settings in Render, configure the Razorpay webhook and approved WhatsApp template, and set the intended admin UID. Then run `npm install`, `npm test`, `npm run lint`, and `npm run build` locally, followed by the test-mode staging checklist in the README before enabling live payments.
+1. Configure a marketplace webhook in Razorpay for `https://shop.mpoxel.in/api/razorpay/webhook`, create a webhook secret, and add it to Render as `RAZORPAY_WEBHOOK_SECRET`.
+2. Add the approved WhatsApp Cloud API access token, sending phone number ID, and Graph API version to Render.
+3. Review and merge the code branch, then update Render's existing `NODE_VERSION` environment variable to `24.24.0`. The current service setting remains 20.9.0 even though the branch's `render.yaml` has the update.
+4. Build and deploy after confirmation, verify the detailed health response, then run provider-backed staging checks before accepting live payments.
 
+No production merge, Render environment change, or deployment was made during this audit.
