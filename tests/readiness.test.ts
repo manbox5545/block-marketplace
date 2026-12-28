@@ -15,7 +15,7 @@ test("signed Cloudinary uploads include a preset when configured", () => {
   });
 });
 
-test("readiness requires webhook and WhatsApp settings but not a Cloudinary preset", () => {
+test("readiness requires the payment webhook but not a Cloudinary preset", () => {
   const env = {
     FIREBASE_ADMIN_JSON: "configured",
     NEXT_PUBLIC_FIREBASE_API_KEY: "configured",
@@ -39,7 +39,6 @@ test("readiness requires webhook and WhatsApp settings but not a Cloudinary pres
   assert.equal(readiness.configured.emailjs, true);
   assert.equal(readiness.configured.admin, true);
   assert.equal(readiness.configured.razorpayWebhook, false);
-  assert.equal(readiness.configured.whatsapp, false);
   assert.equal(readiness.configurationComplete, false);
 });
 
