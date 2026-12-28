@@ -24,6 +24,8 @@ services:
         sync: false
       - key: ADMIN_UIDS
         sync: false
+      - key: ADMIN_EMAILS
+        sync: false
       - key: RAZORPAY_KEY_ID
         sync: false
       - key: RAZORPAY_KEY_SECRET
