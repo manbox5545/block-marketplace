@@ -40,7 +40,7 @@ test("readiness requires webhook and WhatsApp settings but not a Cloudinary pres
   assert.equal(readiness.configured.admin, true);
   assert.equal(readiness.configured.razorpayWebhook, false);
   assert.equal(readiness.configured.whatsapp, false);
-  assert.equal(readiness.readyForProduction, false);
+  assert.equal(readiness.configurationComplete, false);
 });
 
 test("admin email access requires an exact verified Firebase email", () => {
