@@ -331,7 +331,7 @@ async function action(user: Awaited<ReturnType<typeof identity>>, data: Data) {
     const condition = listingType === "used" ? requiredString(data.condition, "Condition", 80) : "new";
     const category = requiredString(data.category, "Category", 60);
     const pricePaise = numberIn(data.pricePaise, "Price", 100, 100000000);
-    const startAt = numberIn(data.startAt, "Start date", secondsNow() - 60, secondsNow() + 365 * 86400);
+    const startAt = secondsNow();
     const endAt = numberIn(data.endAt, "End date", startAt + 3600, startAt + 90 * 86400);
     if (data.promote === true && endAt - startAt < 2 * 86400) throw new ApiError(400, "A promoted listing must be scheduled for at least 2 days.");
     const pickupBlock = requiredString(data.pickupBlock, "Pickup block or home details", 180);
@@ -348,7 +348,7 @@ async function action(user: Awaited<ReturnType<typeof identity>>, data: Data) {
       promotedUntil: 0, memberPromotedUntil: memberUntil, status: "pending-review", moderationReason: "", createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
     });
     await sendEmail("listing-submitted", { listing_id: ref.id, listing_title: title, seller_name: String(profile.name), promotion_requested: data.promote === true ? "₹40 for 2 days" : "no" });
-    return { listingId: ref.id, status: "pending-review", message: "Your listing was submitted for review. If approved, you can publish it on your selected dates. A promoted listing starts only after payment is verified." };
+    return { listingId: ref.id, status: "pending-review", message: "Your listing was submitted for review. If approved, it starts immediately and remains visible until the selected end date. A promoted listing starts only after payment is verified." };
   }
 
   if (op === "listing.mine") {

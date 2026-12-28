@@ -6,7 +6,7 @@ Marketplace document reads and writes run through server routes. Browser clients
 |---|---|---|---|
 | `profiles` | Firebase UID | name, role, photo, status, delivery approval | Safe public fields; admin controls status |
 | `privateProfiles` | Firebase UID | email, phone, phone verification, home/block, delivery fee/availability | Server only; never used for public listing responses |
-| `listings` | auto ID | seller UID/name, title, description, category, paise price, condition, verified photo metadata, dates, pickup details, moderation state, promotion and membership expiry | Public API exposes safe listing fields; pickup remains server-only |
+| `listings` | auto ID | seller UID/name, title, description, category, paise price, condition, verified photo metadata, server-set immediate start and selected end date, pickup details, moderation state, promotion and membership expiry | Public API exposes safe listing fields; pickup remains server-only |
 | `payments` | Razorpay order ID | UID, kind, amount paise, listing ID, currency, provider status | Server-only payment intent and status |
 | `paymentReceipts` | Razorpay payment ID | UID, order/subscription, kind, amount, paid time | Idempotent fulfillment receipt |
 | `subscriptions` | Razorpay subscription ID | UID, plan ID, status, paid count, expiry | Server-only subscription state |
