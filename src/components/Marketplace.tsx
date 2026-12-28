@@ -56,7 +56,7 @@ async function uploadImage(file: File, purpose: "profile" | "listing" | "chat", 
   form.set("timestamp", String(signed.timestamp));
   form.set("folder", signed.folder);
   form.set("public_id", String(signed.publicId.split("/").pop()));
-  form.set("upload_preset", signed.uploadPreset);
+  if (typeof signed.uploadPreset === "string" && signed.uploadPreset) form.set("upload_preset", signed.uploadPreset);
   form.set("signature", signed.signature);
   const response = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/image/upload`, { method: "POST", body: form });
   const result = await response.json().catch(() => ({}));
