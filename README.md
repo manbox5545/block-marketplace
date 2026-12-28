@@ -9,7 +9,7 @@ A mobile-first marketplace for nearby first-hand and second-hand items, private 
 - **Firebase Admin + Firestore** store profiles, listings, private contact/pickup details, payments, orders, chats, delivery jobs, moderation records, and audit logs. Firestore client rules deny all direct access.
 - **Cloudinary** receives server-signed browser uploads. A signed upload preset is optional; the server limits the signed parameters to a per-user folder and verifies ownership, image type, byte size, and dimensions before accepting references.
 - **Razorpay** uses the same server-side order, signature, payment re-fetch, monthly plan/subscription, and signed-webhook pattern found in `manbox5545/chat`. This app has separate collections and item prices; it does not call or change the production chat API.
-- **EmailJS** is called server-side for operational notifications. Sellers receive in-app order alerts; the administrator receives an email and can follow up manually.
+- **EmailJS** is called server-side for operational notifications. Sellers receive in-app order alerts and an order-linked private chat; the administrator receives a private order email with the seller’s phone number for manual WhatsApp follow-up.
 - **Velona GPT-6 Luna** is used only when the seller asks for help rewriting a listing description. The prompt says not to invent item facts.
 
 The payment repository inspected before this build uses a Python WSGI API, Firebase Admin/Firestore, server-created Razorpay orders, signed webhook intake, a second server-side Razorpay payment fetch, and separate subscription lifecycle synchronization. This app carries those checks into its own Next.js service. The existing chat production repository and API were left unchanged.
@@ -66,7 +66,7 @@ Keep secrets in the host's secret environment settings. Never commit `.env.local
 
 ## EmailJS template
 
-Create one operational template addressed to `{{to_email}}`. Use `{{event_name}}` and the event fields supplied by the API. The server sends registration, listing submission/decision, promotion and membership payment, order, delivery acceptance, report, block, suspension, completion, cancellation, and account-deletion-request events. The app records sent, failed, and unconfigured results in `emailLogs`.
+Create one operational template addressed to `{{to_email}}`. Use `{{event_name}}` and the event fields supplied by the API. For an `order-placed` email, include `{{seller_name}}` and `{{seller_phone}}` so the administrator can notify the seller manually. Never add a buyer phone field to this email. The seller’s phone remains in the private profile and is sent only to the configured admin notification address for this order alert. The server sends registration, listing submission/decision, promotion and membership payment, order, delivery acceptance, report, block, suspension, completion, cancellation, and account-deletion-request events. The app records sent, failed, and unconfigured results in `emailLogs`.
 
 ## Razorpay setup
 
