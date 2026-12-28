@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import {
   ApiError, FieldValue, assertAdmin, cloudinaryClient, db, fail, identity, razorpay,
   rateLimit, reply, requiredString, safeListing, safeRole, secondsNow, sendEmail, serverTimestamp,
-  verifyCloudinaryImages, whatsappOrderAlert,
+  verifyCloudinaryImages,
 } from "@/lib/server";
 import { inspectMessage } from "@/lib/moderation";
 import { cloudinaryUploadParams, getProviderReadiness } from "@/lib/config-readiness";
@@ -184,7 +184,6 @@ async function createOrder(uid: string, data: Data) {
   if (listing.sellerUid === uid) throw new ApiError(400, "You cannot order your own item.");
   if (Number(listing.startAt) > secondsNow() || Number(listing.endAt) < secondsNow()) throw new ApiError(410, "This listing has expired.");
   const seller = await store.collection("profiles").doc(listing.sellerUid).get();
-  const sellerPrivate = await store.collection("privateProfiles").doc(listing.sellerUid).get();
   const buyerPrivate = await store.collection("privateProfiles").doc(uid).get();
   if (!seller.exists || seller.get("status") === "suspended") throw new ApiError(409, "The seller is unavailable.");
   const orderRef = store.collection("orders").doc();
@@ -230,12 +229,11 @@ async function createOrder(uid: string, data: Data) {
       body: String(listing.title).slice(0, 80), orderId: orderRef.id, read: false, createdAt: serverTimestamp(),
     });
   });
-  const sellerPhone = String(sellerPrivate.get("phone") || "");
-  const waStatus = await whatsappOrderAlert(sellerPhone, String(listing.title || "New order"));
-  await Promise.all([
-    sendEmail("order-placed", { order_id: orderRef.id, listing_title: String(listing.title), delivery_requested: wantsDelivery ? "yes" : "no", whatsapp_status: waStatus }),
-    store.collection("orders").doc(orderRef.id).update({ whatsappStatus: waStatus }),
-  ]);
+  await sendEmail("order-placed", {
+    order_id: orderRef.id,
+    listing_title: String(listing.title),
+    delivery_requested: wantsDelivery ? "yes" : "no",
+  });
   return { order: await orderDto(orderRef.id, { ...orderRow, pickupBlock: orderRow.pickupBlock }, uid), pickupMessage: "If you buy an item, you must pick it up from the seller’s specified pickup location unless delivery is separately accepted and arranged." };
 }
 
