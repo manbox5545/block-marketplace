@@ -40,6 +40,6 @@ export function getProviderReadiness(env: Environment = process.env) {
   };
   return {
     configured,
-    readyForProduction: Object.values(configured).every(Boolean),
+    configurationComplete: Object.values(configured).every(Boolean),
   };
 }
