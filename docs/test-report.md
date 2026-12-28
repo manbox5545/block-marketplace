@@ -11,7 +11,7 @@
 - The live homepage loaded and reached the empty-listings state.
 - The live health route returned `status: ok` and reported Firebase, Razorpay, and Cloudinary as configured. The live check does not inspect all required provider settings.
 - A Render variable-name audit found Firebase, Razorpay key/secret, Cloudinary credentials, EmailJS settings, the notification email, and the GPT-6 Luna key. Values were not read or printed.
-- The existing readiness unit tests passed on Node.js 24.24.0 before the latest order-chat changes: 11 passed, 0 failed. The latest order-chat changes have not yet had a full app build or end-to-end run.
+- The existing readiness and security helper suite was rerun on Node.js 24.24.0: 11 passed, 0 failed. It does not cover the latest order-chat UI or Firestore transaction. Those changes have not yet had a full app build or end-to-end run.
 - The review branch makes signed Cloudinary uploads work without an upload preset, exposes per-provider readiness booleans, and permits admin access through a matching verified Firebase email in `ADMIN_EMAILS` or `ADMIN_NOTIFY_EMAIL`, while preserving UID and Firebase custom-claim access.
 - The review branch pins Render and the package engine to Node.js 24.24.0.
 
