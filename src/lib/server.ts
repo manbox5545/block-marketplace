@@ -4,6 +4,7 @@ import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { v2 as cloudinary } from "cloudinary";
 import { NextRequest, NextResponse } from "next/server";
+import { isAdminIdentity } from "@/lib/admin-auth";
 
 function adminApp() {
   if (getApps().length) return getApps()[0];
@@ -36,8 +37,7 @@ export async function identity(request: NextRequest): Promise<DecodedIdToken> {
 }
 
 export function assertAdmin(user: DecodedIdToken) {
-  const ids = (process.env.ADMIN_UIDS || "").split(",").map((x) => x.trim()).filter(Boolean);
-  if (!(user.admin === true || ids.includes(user.uid))) throw new ApiError(403, "Admin access is required.");
+  if (!isAdminIdentity(user)) throw new ApiError(403, "Admin access is required.");
 }
 
 export class ApiError extends Error {
@@ -110,9 +110,9 @@ export function cloudinaryClient() {
   const apiKey = process.env.CLOUDINARY_API_KEY;
   const apiSecret = process.env.CLOUDINARY_API_SECRET;
   const uploadPreset = process.env.CLOUDINARY_UPLOAD_PRESET;
-  if (!cloudName || !apiKey || !apiSecret || !uploadPreset) throw new ApiError(503, "Photo uploads are not configured yet.");
+  if (!cloudName || !apiKey || !apiSecret) throw new ApiError(503, "Photo uploads are not configured yet.");
   cloudinary.config({ cloud_name: cloudName, api_key: apiKey, api_secret: apiSecret, secure: true });
-  return { client: cloudinary, cloudName, apiKey, apiSecret, uploadPreset };
+  return { client: cloudinary, cloudName, apiKey, apiSecret, uploadPreset: uploadPreset?.trim() || "" };
 }
 
 export async function verifyCloudinaryImages(uid: string, ids: unknown[], expectedFolder: string) {
