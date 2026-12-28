@@ -185,9 +185,11 @@ async function createOrder(uid: string, data: Data) {
   if (Number(listing.startAt) > secondsNow() || Number(listing.endAt) < secondsNow()) throw new ApiError(410, "This listing has expired.");
   const seller = await store.collection("profiles").doc(listing.sellerUid).get();
   const buyerPrivate = await store.collection("privateProfiles").doc(uid).get();
+  const sellerPrivate = await store.collection("privateProfiles").doc(String(listing.sellerUid)).get();
   if (!seller.exists || seller.get("status") === "suspended") throw new ApiError(409, "The seller is unavailable.");
   const orderRef = store.collection("orders").doc();
   const chatId = await makeChatId(listingId, uid, listing.sellerUid);
+  const orderMessageRef = store.collection("chats").doc(chatId).collection("messages").doc();
   const otp = String(randomBytes(4).readUInt32BE(0) % 1000000).padStart(6, "0");
   const salt = randomBytes(16).toString("hex");
   const otpHash = createHash("sha256").update(`${salt}:${otp}`).digest("hex");
@@ -223,7 +225,11 @@ async function createOrder(uid: string, data: Data) {
     tx.set(store.collection("chats").doc(chatId), {
       listingId, participants: [uid, listing.sellerUid].sort(), orderId: orderRef.id,
       createdAt: serverTimestamp(), updatedAt: serverTimestamp(), lastMessage: "Order placed",
+      [`unread_${listing.sellerUid}`]: FieldValue.increment(1),
     }, { merge: true });
+    tx.create(orderMessageRef, {
+      senderUid: "", text: "Order placed", system: true, read: false, createdAt: serverTimestamp(),
+    });
     tx.set(store.collection("notifications").doc(), {
       uid: listing.sellerUid, type: "order", title: "A buyer placed an order",
       body: String(listing.title).slice(0, 80), orderId: orderRef.id, read: false, createdAt: serverTimestamp(),
@@ -232,6 +238,8 @@ async function createOrder(uid: string, data: Data) {
   await sendEmail("order-placed", {
     order_id: orderRef.id,
     listing_title: String(listing.title),
+    seller_name: String(listing.sellerName || seller.get("name") || "Seller"),
+    seller_phone: String(sellerPrivate.get("phone") || "Not available"),
     delivery_requested: wantsDelivery ? "yes" : "no",
   });
   return { order: await orderDto(orderRef.id, { ...orderRow, pickupBlock: orderRow.pickupBlock }, uid), pickupMessage: "If you buy an item, you must pick it up from the seller’s specified pickup location unless delivery is separately accepted and arranged." };
