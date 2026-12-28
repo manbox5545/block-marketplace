@@ -33,9 +33,6 @@ export function getProviderReadiness(env: Environment = process.env) {
       && set(env, "EMAILJS_PRIVATE_KEY")
       && set(env, "ADMIN_NOTIFY_EMAIL"),
     admin: set(env, "ADMIN_UIDS") || set(env, "ADMIN_EMAILS") || set(env, "ADMIN_NOTIFY_EMAIL"),
-    whatsapp: set(env, "WHATSAPP_ACCESS_TOKEN")
-      && set(env, "WHATSAPP_PHONE_NUMBER_ID")
-      && set(env, "WHATSAPP_GRAPH_VERSION"),
     ai: set(env, "VELONA_API_KEY"),
   };
   return {
