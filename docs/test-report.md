@@ -19,7 +19,7 @@
 
 - The live service still runs the `main` branch; the review changes are not live.
 - `RAZORPAY_WEBHOOK_SECRET` is absent from the Render service. Payment callbacks perform a server-side Razorpay check, but the signed webhook path remains disabled until this secret is configured. Subscription lifecycle and payment-event email processing therefore remain incomplete.
-- `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, and `WHATSAPP_GRAPH_VERSION` are absent. Seller WhatsApp order alerts are unavailable.
+- Seller WhatsApp alerts were removed by request. Order placement continues to notify the seller in-app and sends an EmailJS notice to the administrator for manual follow-up.
 - EmailJS settings are present, but no real notification event was triggered, so delivery to the inbox is not verified.
 - Admin authorization was unit-tested, but no Firebase account session or admin dashboard flow was run. The verified email must match the configured admin email after these changes are deployed.
 - Google sign-in and phone verification were not tested.
@@ -29,7 +29,6 @@
 ## Needed before production-ready
 
 1. Configure a marketplace webhook in Razorpay for `https://shop.mpoxel.in/api/razorpay/webhook`, create a webhook secret, and add it to Render as `RAZORPAY_WEBHOOK_SECRET`.
-2. Add the approved WhatsApp Cloud API access token, sending phone number ID, and Graph API version to Render.
 3. Review and merge the code branch, then set Render's existing `NODE_VERSION` environment variable to `24.24.0`. The current main branch's `render.yaml` pins 20.9.0; the live value was not exposed by the name-only audit.
 4. Build and deploy after confirmation, verify the detailed health response, then run provider-backed staging checks before accepting live payments.
 
