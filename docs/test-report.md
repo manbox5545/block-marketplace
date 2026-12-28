@@ -30,7 +30,7 @@
 
 1. Configure a marketplace webhook in Razorpay for `https://shop.mpoxel.in/api/razorpay/webhook`, create a webhook secret, and add it to Render as `RAZORPAY_WEBHOOK_SECRET`.
 2. Add the approved WhatsApp Cloud API access token, sending phone number ID, and Graph API version to Render.
-3. Review and merge the code branch, then update Render's existing `NODE_VERSION` environment variable to `24.24.0`. The current service setting remains 20.9.0 even though the branch's `render.yaml` has the update.
+3. Review and merge the code branch, then set Render's existing `NODE_VERSION` environment variable to `24.24.0`. The current main branch's `render.yaml` pins 20.9.0; the live value was not exposed by the name-only audit.
 4. Build and deploy after confirmation, verify the detailed health response, then run provider-backed staging checks before accepting live payments.
 
 No production merge, Render environment change, or deployment was made during this audit.
