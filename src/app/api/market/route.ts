@@ -862,7 +862,7 @@ export async function GET(request: NextRequest) {
   }
   if (query.get("view") === "health") {
     const readiness = getProviderReadiness(process.env);
-    return reply({ status: "ok", readyForProduction: readiness.readyForProduction, configured: readiness.configured });
+    return reply({ status: "ok", configurationComplete: readiness.configurationComplete, configured: readiness.configured });
   }
   return reply({ error: "Choose a supported view." }, 404);
 }
