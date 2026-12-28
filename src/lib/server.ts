@@ -187,34 +187,3 @@ export async function razorpay(path: string, data?: Record<string, unknown>) {
   return await response.json() as Record<string, unknown>;
 }
 
-export async function whatsappOrderAlert(phone: string, title: string) {
-  const token = process.env.WHATSAPP_ACCESS_TOKEN;
-  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-  const version = process.env.WHATSAPP_GRAPH_VERSION;
-  const template = process.env.WHATSAPP_ORDER_TEMPLATE || "marketplace_order_alert";
-  if (!token || !phoneNumberId || !version) return "not-configured";
-  const digits = phone.replace(/\D/g, "");
-  const to = digits.startsWith("91") ? digits : digits.length === 10 ? `91${digits}` : "";
-  if (!/^91[6-9]\d{9}$/.test(to)) return "invalid-seller-number";
-  try {
-    const response = await fetch(`https://graph.facebook.com/${version}/${phoneNumberId}/messages`, {
-      method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify({
-        messaging_product: "whatsapp", recipient_type: "individual", to,
-        type: "template", template: {
-          name: template, language: { code: "en" },
-          components: [{ type: "body", parameters: [
-            { type: "text", text: title.slice(0, 80) },
-            { type: "text", text: process.env.APP_PUBLIC_URL || "" },
-          ] }],
-        },
-      }), signal: AbortSignal.timeout(8000),
-    });
-    return response.ok ? "sent" : "failed";
-  } catch {
-    return "failed";
-  }
-}
-
-export const serverTimestamp = FieldValue.serverTimestamp;
-export { FieldValue, Timestamp };
