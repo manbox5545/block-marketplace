@@ -583,7 +583,19 @@ async function action(user: Awaited<ReturnType<typeof identity>>, data: Data) {
 
   if (op === "chat.list") {
     const rows = await store.collection("chats").where("participants", "array-contains", uid).orderBy("updatedAt", "desc").limit(40).get();
-    return { chats: rows.docs.map((doc) => ({ id: doc.id, listingId: doc.get("listingId"), orderId: doc.get("orderId") || "", lastMessage: doc.get("lastMessage") || "", updatedAt: doc.get("updatedAt"), unread: Number(doc.get(`unread_${uid}`) || 0) })) };
+    const chats = await Promise.all(rows.docs.map(async (doc) => {
+      const participants = (doc.get("participants") || []) as string[];
+      const peerUid = participants.find((participant) => participant !== uid);
+      const peer = peerUid ? await store.collection("profiles").doc(peerUid).get() : null;
+      const photo = peer?.get("photo");
+      return {
+        id: doc.id, listingId: doc.get("listingId"), orderId: doc.get("orderId") || "",
+        lastMessage: doc.get("lastMessage") || "", updatedAt: doc.get("updatedAt"),
+        unread: Number(doc.get(`unread_${uid}`) || 0), peerName: String(peer?.get("name") || "Member"),
+        peerPhoto: photo && typeof photo.url === "string" ? photo.url : null,
+      };
+    }));
+    return { chats };
   }
 
   if (op === "chat.messages") {
