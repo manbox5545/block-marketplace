@@ -3,9 +3,10 @@ import { NextRequest } from "next/server";
 import {
   ApiError, FieldValue, assertAdmin, cloudinaryClient, db, fail, identity, razorpay,
   rateLimit, reply, requiredString, safeListing, safeRole, secondsNow, sendEmail, serverTimestamp,
-  verifyCloudinaryImages, whatsappOrderAlert,
+  verifyCloudinaryImages,
 } from "@/lib/server";
 import { inspectMessage } from "@/lib/moderation";
+import { cloudinaryUploadParams, getProviderReadiness } from "@/lib/config-readiness";
 import { isCapturedPayment, verifyRazorpaySignature } from "@/lib/payment-security";
 
 export const runtime = "nodejs";
@@ -183,11 +184,12 @@ async function createOrder(uid: string, data: Data) {
   if (listing.sellerUid === uid) throw new ApiError(400, "You cannot order your own item.");
   if (Number(listing.startAt) > secondsNow() || Number(listing.endAt) < secondsNow()) throw new ApiError(410, "This listing has expired.");
   const seller = await store.collection("profiles").doc(listing.sellerUid).get();
-  const sellerPrivate = await store.collection("privateProfiles").doc(listing.sellerUid).get();
   const buyerPrivate = await store.collection("privateProfiles").doc(uid).get();
+  const sellerPrivate = await store.collection("privateProfiles").doc(String(listing.sellerUid)).get();
   if (!seller.exists || seller.get("status") === "suspended") throw new ApiError(409, "The seller is unavailable.");
   const orderRef = store.collection("orders").doc();
   const chatId = await makeChatId(listingId, uid, listing.sellerUid);
+  const orderMessageRef = store.collection("chats").doc(chatId).collection("messages").doc();
   const otp = String(randomBytes(4).readUInt32BE(0) % 1000000).padStart(6, "0");
   const salt = randomBytes(16).toString("hex");
   const otpHash = createHash("sha256").update(`${salt}:${otp}`).digest("hex");
@@ -223,18 +225,23 @@ async function createOrder(uid: string, data: Data) {
     tx.set(store.collection("chats").doc(chatId), {
       listingId, participants: [uid, listing.sellerUid].sort(), orderId: orderRef.id,
       createdAt: serverTimestamp(), updatedAt: serverTimestamp(), lastMessage: "Order placed",
+      [`unread_${listing.sellerUid}`]: FieldValue.increment(1),
     }, { merge: true });
+    tx.create(orderMessageRef, {
+      senderUid: "", text: "Order placed", system: true, read: false, createdAt: serverTimestamp(),
+    });
     tx.set(store.collection("notifications").doc(), {
       uid: listing.sellerUid, type: "order", title: "A buyer placed an order",
       body: String(listing.title).slice(0, 80), orderId: orderRef.id, read: false, createdAt: serverTimestamp(),
     });
   });
-  const sellerPhone = String(sellerPrivate.get("phone") || "");
-  const waStatus = await whatsappOrderAlert(sellerPhone, String(listing.title || "New order"));
-  await Promise.all([
-    sendEmail("order-placed", { order_id: orderRef.id, listing_title: String(listing.title), delivery_requested: wantsDelivery ? "yes" : "no", whatsapp_status: waStatus }),
-    store.collection("orders").doc(orderRef.id).update({ whatsappStatus: waStatus }),
-  ]);
+  await sendEmail("order-placed", {
+    order_id: orderRef.id,
+    listing_title: String(listing.title),
+    seller_name: String(listing.sellerName || seller.get("name") || "Seller"),
+    seller_phone: String(sellerPrivate.get("phone") || "Not available"),
+    delivery_requested: wantsDelivery ? "yes" : "no",
+  });
   return { order: await orderDto(orderRef.id, { ...orderRow, pickupBlock: orderRow.pickupBlock }, uid), pickupMessage: "If you buy an item, you must pick it up from the seller’s specified pickup location unless delivery is separately accepted and arranged." };
 }
 
@@ -309,7 +316,7 @@ async function action(user: Awaited<ReturnType<typeof identity>>, data: Data) {
     const folder = `marketplace/${purpose === "profile" ? "profiles" : purpose === "listing" ? "listings" : "chats"}/${uid}/${scope}`;
     const publicId = randomBytes(18).toString("hex");
     const timestamp = secondsNow();
-    const params = { folder, public_id: publicId, timestamp, upload_preset: uploadPreset };
+    const params = cloudinaryUploadParams(folder, publicId, timestamp, uploadPreset);
     return { cloudName, apiKey, folder, publicId: `${folder}/${publicId}`, timestamp, uploadPreset, signature: client.utils.api_sign_request(params, apiSecret) };
   }
 
@@ -576,7 +583,19 @@ async function action(user: Awaited<ReturnType<typeof identity>>, data: Data) {
 
   if (op === "chat.list") {
     const rows = await store.collection("chats").where("participants", "array-contains", uid).orderBy("updatedAt", "desc").limit(40).get();
-    return { chats: rows.docs.map((doc) => ({ id: doc.id, listingId: doc.get("listingId"), orderId: doc.get("orderId") || "", lastMessage: doc.get("lastMessage") || "", updatedAt: doc.get("updatedAt"), unread: Number(doc.get(`unread_${uid}`) || 0) })) };
+    const chats = await Promise.all(rows.docs.map(async (doc) => {
+      const participants = (doc.get("participants") || []) as string[];
+      const peerUid = participants.find((participant) => participant !== uid);
+      const peer = peerUid ? await store.collection("profiles").doc(peerUid).get() : null;
+      const photo = peer?.get("photo");
+      return {
+        id: doc.id, listingId: doc.get("listingId"), orderId: doc.get("orderId") || "",
+        lastMessage: doc.get("lastMessage") || "", updatedAt: doc.get("updatedAt"),
+        unread: Number(doc.get(`unread_${uid}`) || 0), peerName: String(peer?.get("name") || "Member"),
+        peerPhoto: photo && typeof photo.url === "string" ? photo.url : null,
+      };
+    }));
+    return { chats };
   }
 
   if (op === "chat.messages") {
@@ -859,7 +878,10 @@ export async function GET(request: NextRequest) {
       return reply({ listings });
     } catch (error) { return fail(error); }
   }
-  if (query.get("view") === "health") return reply({ status: "ok", configured: { firebase: Boolean(process.env.FIREBASE_ADMIN_JSON), razorpay: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET), cloudinary: Boolean(process.env.CLOUDINARY_API_SECRET) } });
+  if (query.get("view") === "health") {
+    const readiness = getProviderReadiness(process.env);
+    return reply({ status: "ok", configurationComplete: readiness.configurationComplete, configured: readiness.configured });
+  }
   return reply({ error: "Choose a supported view." }, 404);
 }
 

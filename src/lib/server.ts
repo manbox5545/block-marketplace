@@ -4,6 +4,7 @@ import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { v2 as cloudinary } from "cloudinary";
 import { NextRequest, NextResponse } from "next/server";
+import { isAdminIdentity } from "@/lib/admin-auth";
 
 function adminApp() {
   if (getApps().length) return getApps()[0];
@@ -36,8 +37,7 @@ export async function identity(request: NextRequest): Promise<DecodedIdToken> {
 }
 
 export function assertAdmin(user: DecodedIdToken) {
-  const ids = (process.env.ADMIN_UIDS || "").split(",").map((x) => x.trim()).filter(Boolean);
-  if (!(user.admin === true || ids.includes(user.uid))) throw new ApiError(403, "Admin access is required.");
+  if (!isAdminIdentity(user)) throw new ApiError(403, "Admin access is required.");
 }
 
 export class ApiError extends Error {
@@ -110,9 +110,9 @@ export function cloudinaryClient() {
   const apiKey = process.env.CLOUDINARY_API_KEY;
   const apiSecret = process.env.CLOUDINARY_API_SECRET;
   const uploadPreset = process.env.CLOUDINARY_UPLOAD_PRESET;
-  if (!cloudName || !apiKey || !apiSecret || !uploadPreset) throw new ApiError(503, "Photo uploads are not configured yet.");
+  if (!cloudName || !apiKey || !apiSecret) throw new ApiError(503, "Photo uploads are not configured yet.");
   cloudinary.config({ cloud_name: cloudName, api_key: apiKey, api_secret: apiSecret, secure: true });
-  return { client: cloudinary, cloudName, apiKey, apiSecret, uploadPreset };
+  return { client: cloudinary, cloudName, apiKey, apiSecret, uploadPreset: uploadPreset?.trim() || "" };
 }
 
 export async function verifyCloudinaryImages(uid: string, ids: unknown[], expectedFolder: string) {
@@ -187,34 +187,3 @@ export async function razorpay(path: string, data?: Record<string, unknown>) {
   return await response.json() as Record<string, unknown>;
 }
 
-export async function whatsappOrderAlert(phone: string, title: string) {
-  const token = process.env.WHATSAPP_ACCESS_TOKEN;
-  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-  const version = process.env.WHATSAPP_GRAPH_VERSION;
-  const template = process.env.WHATSAPP_ORDER_TEMPLATE || "marketplace_order_alert";
-  if (!token || !phoneNumberId || !version) return "not-configured";
-  const digits = phone.replace(/\D/g, "");
-  const to = digits.startsWith("91") ? digits : digits.length === 10 ? `91${digits}` : "";
-  if (!/^91[6-9]\d{9}$/.test(to)) return "invalid-seller-number";
-  try {
-    const response = await fetch(`https://graph.facebook.com/${version}/${phoneNumberId}/messages`, {
-      method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify({
-        messaging_product: "whatsapp", recipient_type: "individual", to,
-        type: "template", template: {
-          name: template, language: { code: "en" },
-          components: [{ type: "body", parameters: [
-            { type: "text", text: title.slice(0, 80) },
-            { type: "text", text: process.env.APP_PUBLIC_URL || "" },
-          ] }],
-        },
-      }), signal: AbortSignal.timeout(8000),
-    });
-    return response.ok ? "sent" : "failed";
-  } catch {
-    return "failed";
-  }
-}
-
-export const serverTimestamp = FieldValue.serverTimestamp;
-export { FieldValue, Timestamp };

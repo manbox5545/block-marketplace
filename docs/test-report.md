@@ -1,30 +1,35 @@
-# Deployment verification report
+# Marketplace readiness report
 
-**Date:** 26 December 2026  
-**Live app:** https://shop.mpoxel.in  
-**Live GitHub commit:** `7f6c64b889ffcd6d4dc2ec9daf23af14b6e0c71a`
+**Checked:** 28 December 2026  
+**Public app:** https://shop.mpoxel.in  
+**Live source commit:** `d674411ed246cd787a06510318f65248e7dacb94`  
+**Latest Render deploy:** `dep-dcp43qjtqb8s739mpqtg` — live  
+**Review branch:** `codex/marketplace-production-readiness` — not deployed
 
-## Passed
+## Checks completed
 
-- The Render build and deployment for the commit above completed successfully.
-- Live browser check: the homepage loads and the listings request reaches the empty state without the prior JSON parsing error.
-- Live API check: Firebase Admin is configured; the listings endpoint returns an empty list when there are no active listings.
-- Firestore is provisioned in Mumbai and all nine required composite indexes are enabled. Browser Firestore rules deny direct reads and writes; marketplace access uses authenticated server routes.
-- `npm test`: 6 tests passed, 0 failed. Coverage includes Indian phone-number redaction and number words, OTP/PIN/link/off-platform message blocking, image metadata limits, Razorpay signature validation, and captured INR payment matching.
-- Manual review covered server-side token checks, payment verification, private contact and pickup fields, admin authorization checks, and delivery-partner access boundaries.
+- The live homepage loaded and reached the empty-listings state.
+- The live health route returned `status: ok` and reported Firebase, Razorpay, and Cloudinary as configured. The live check does not inspect all required provider settings.
+- A Render variable-name audit found Firebase, Razorpay key/secret, Cloudinary credentials, EmailJS settings, the notification email, and the GPT-6 Luna key. Values were not read or printed.
+- The existing readiness and security helper suite was rerun on Node.js 24.24.0: 11 passed, 0 failed. It does not cover the latest order-chat UI or Firestore transaction. Those changes have not yet had a full app build or end-to-end run.
+- The review branch makes signed Cloudinary uploads work without an upload preset, exposes per-provider readiness booleans, and permits admin access through a matching verified Firebase email in `ADMIN_EMAILS` or `ADMIN_NOTIFY_EMAIL`, while preserving UID and Firebase custom-claim access.
+- The review branch pins Render and the package engine to Node.js 24.24.0.
 
-## Not ready or not verified
+## Blockers and unverified flows
 
-- Razorpay is not configured on the marketplace service. Promotion and membership checkout cannot run until its credentials and a marketplace webhook are configured.
-- Cloudinary is not configured. Profile, listing, and chat image uploads are unavailable.
-- EmailJS and WhatsApp Cloud API are not configured. Email notifications and seller WhatsApp alerts cannot be delivered.
-- `ADMIN_UIDS` is not configured, so an owner admin account is not yet authorized for the admin dashboard.
-- The optional GPT-6 Luna listing helper is unavailable until `VELONA_API_KEY` is configured.
-- Google sign-in and phone verification were not tested. Email/password is enabled, but no end-to-end account session was created for this check.
-- Local lint was not run because dependencies are not installed in this workspace. The Render production build passed, but that does not replace lint or full integration testing.
-- No payment, subscription, image upload, email, WhatsApp, delivery, admin moderation, or account-deletion flow was executed against provider test accounts.
+- The live service still runs the `main` branch; the review changes are not live.
+- The marketplace webhook is enabled in Razorpay for 11 payment and subscription events, and `RAZORPAY_WEBHOOK_SECRET` has been saved in Render without deploying. Delivery/signature verification has not been tested against the deployed endpoint yet.
+- Seller WhatsApp automation was removed by request. Order placement creates a private buyer-seller chat with an unread “Order placed” system message; when a seller returns, the unread order chat opens and identifies the buyer. The admin order email includes the seller’s private phone number for manual WhatsApp follow-up. It never includes the buyer’s phone number.
+- EmailJS settings are present, but no real notification event was triggered, so delivery to the inbox is not verified. The EmailJS template must include `{{seller_name}}` and `{{seller_phone}}` for the private manual-follow-up details to render.
+- Admin authorization was unit-tested, but no Firebase account session or admin dashboard flow was run. The verified email must match the configured admin email after these changes are deployed.
+- Google sign-in and phone verification were not tested.
+- No real or test-mode photo upload, paid checkout, subscription renewal/cancellation, listing review, buyer-seller chat, order pickup OTP, delivery job, report review, or account deletion was executed.
+- The latest Render build passed for the live main commit, but the review branch has not had a full Next.js build or lint run. The audit workspace does not contain the complete repository or installed app dependencies.
 
-## Next verification step
+## Needed before production-ready
 
-Add the missing server-side provider settings in Render, configure the Razorpay webhook and approved WhatsApp template, and set the intended admin UID. Then run `npm install`, `npm test`, `npm run lint`, and `npm run build` locally, followed by the test-mode staging checklist in the README before enabling live payments.
+1. Add `{{seller_name}}` and `{{seller_phone}}` to the existing EmailJS template so manual order-follow-up details appear in the admin email.
+2. Verify that the deployed webhook accepts Razorpay's signed events and that subscription/payment status emails are recorded.
+3. Test the full Next.js build, lint, and the order-chat UI against a staging Firebase environment; the local workspace does not contain the complete app or its dependencies.
 
+The webhook secret and `NODE_VERSION=24.24.0` were saved in Render without a deploy. Production code has not yet been merged or deployed.
