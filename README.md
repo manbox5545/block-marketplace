@@ -16,7 +16,7 @@ The payment repository inspected before this build uses a Python WSGI API, Fireb
 
 ## Run locally
 
-1. Use Node.js 20.9 or newer.
+1. Use Node.js 24.24.0 or a later 24.x LTS release.
 2. Copy `.env.example` to `.env.local` and fill the server and Firebase web settings.
 3. Enable Email/Password and Google in Firebase Authentication. Enable Phone only if you want the optional phone-verification flow. Add the local and staging app domains to Firebase's authorized domains.
 4. Create Firestore and apply `firestore.rules` and `firestore.indexes.json`.
@@ -111,7 +111,7 @@ npm run lint
 npm run build
 ```
 
-The unit suite covers Indian-number redaction, number words, safety blocking, image limits, Razorpay signature validation, and captured-payment matching. The live homepage and listings API have also been checked. Provider test flows still require Cloudinary, EmailJS, WhatsApp, and Razorpay credentials and a configured admin UID; see [`docs/test-report.md`](docs/test-report.md) for the current live status and unverified flows.
+The unit suite covers Indian-number redaction, number words, safety blocking, image limits, Razorpay signature validation, captured-payment matching, provider readiness, optional signed presets, and verified admin-email authorization. The review branch has not been deployed. See [`docs/test-report.md`](docs/test-report.md) for the live status and unverified flows.
 
 See [`docs/test-report.md`](docs/test-report.md) for the latest deployment checks and blocked flows.
 
@@ -123,7 +123,7 @@ See [`docs/test-report.md`](docs/test-report.md) for the latest deployment check
 
 The public app is deployed at `https://shop.mpoxel.in`. Firebase email/password authentication, Firebase Admin access, Firestore in Mumbai, and the required composite indexes are configured. The browser rules deny direct Firestore access.
 
-The following Render values are still required before their features work: `ADMIN_UIDS`; `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and a marketplace-specific `RAZORPAY_WEBHOOK_SECRET`; `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, and `CLOUDINARY_UPLOAD_PRESET`; the five `EMAILJS_*`/`ADMIN_NOTIFY_EMAIL` values; `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, and `WHATSAPP_GRAPH_VERSION`; and `VELONA_API_KEY` for the optional GPT-6 Luna helper. Until configured, uploads, paid promotion and membership, email and WhatsApp notices, owner-admin actions, and AI description help are unavailable.
+A Render variable-name audit on 28 December 2026 found Firebase, Razorpay key/secret, Cloudinary credentials, EmailJS settings, the admin notification email, and the GPT-6 Luna key present. It did not expose or validate secret values. The marketplace-specific `RAZORPAY_WEBHOOK_SECRET` and the WhatsApp Cloud API token, phone number ID, and Graph API version are absent. The signed Cloudinary preset is optional on the review branch. The Render service is still on Node 20.9.0, which reached end of life; the review branch targets Node 24.24.0. See the readiness report for which checks ran and which provider flows remain unverified.
 
 No account signup, provider payment, file upload, email, WhatsApp delivery, delivery job, admin action, or account deletion was executed as part of this verification. See [`docs/test-report.md`](docs/test-report.md) for what was checked and what remains unverified.
 
