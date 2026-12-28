@@ -23,7 +23,7 @@ The payment repository inspected before this build uses a Python WSGI API, Fireb
 5. Create a Cloudinary account and set the server-side cloud name, API key, and API secret. A signed upload preset is optional; if you use one, configure it as signed.
 6. Set up the EmailJS service and template using the variables in the table below.
 7. Use Razorpay test credentials first. Add the staging webhook URL `/api/razorpay/webhook`, secret, and events listed below.
-8. Set `ADMIN_UIDS` to a comma-separated list of Firebase UIDs after those accounts have registered. This is server-only; there is no frontend admin password.
+8. Set `ADMIN_UIDS` to registered Firebase UIDs or set `ADMIN_EMAILS` to verified Firebase email addresses. The verified `ADMIN_NOTIFY_EMAIL` is also accepted. These settings are server-only; there is no frontend admin password.
 9. Run:
 
    ```sh
@@ -123,7 +123,7 @@ See [`docs/test-report.md`](docs/test-report.md) for the latest deployment check
 
 The public app is deployed at `https://shop.mpoxel.in`. Firebase email/password authentication, Firebase Admin access, Firestore in Mumbai, and the required composite indexes are configured. The browser rules deny direct Firestore access.
 
-A Render variable-name audit on 28 December 2026 found Firebase, Razorpay key/secret, Cloudinary credentials, EmailJS settings, the admin notification email, and the GPT-6 Luna key present. It did not expose or validate secret values. The marketplace-specific `RAZORPAY_WEBHOOK_SECRET` and the WhatsApp Cloud API token, phone number ID, and Graph API version are absent. The signed Cloudinary preset is optional on the review branch. The Render service is still on Node 20.9.0, which reached end of life; the review branch targets Node 24.24.0. See the readiness report for which checks ran and which provider flows remain unverified.
+A Render variable-name audit on 28 December 2026 found Firebase, Razorpay key/secret, Cloudinary credentials, EmailJS settings, the admin notification email, and the GPT-6 Luna key present. It did not expose or validate secret values. The marketplace-specific `RAZORPAY_WEBHOOK_SECRET` and the WhatsApp Cloud API token, phone number ID, and Graph API version are absent. The signed Cloudinary preset is optional on the review branch. The current main branch's Render Blueprint pins Node 20.9.0, which reached end of life; the review branch targets Node 24.24.0. The live Render `NODE_VERSION` value is not exposed by the name-only audit and must be checked during an approved deployment. See the readiness report for which checks ran and which provider flows remain unverified.
 
 No account signup, provider payment, file upload, email, WhatsApp delivery, delivery job, admin action, or account deletion was executed as part of this verification. See [`docs/test-report.md`](docs/test-report.md) for what was checked and what remains unverified.
 
