@@ -6,6 +6,7 @@ import {
   verifyCloudinaryImages, whatsappOrderAlert,
 } from "@/lib/server";
 import { inspectMessage } from "@/lib/moderation";
+import { cloudinaryUploadParams, getProviderReadiness } from "@/lib/config-readiness";
 import { isCapturedPayment, verifyRazorpaySignature } from "@/lib/payment-security";
 
 export const runtime = "nodejs";
@@ -309,7 +310,7 @@ async function action(user: Awaited<ReturnType<typeof identity>>, data: Data) {
     const folder = `marketplace/${purpose === "profile" ? "profiles" : purpose === "listing" ? "listings" : "chats"}/${uid}/${scope}`;
     const publicId = randomBytes(18).toString("hex");
     const timestamp = secondsNow();
-    const params = { folder, public_id: publicId, timestamp, upload_preset: uploadPreset };
+    const params = cloudinaryUploadParams(folder, publicId, timestamp, uploadPreset);
     return { cloudName, apiKey, folder, publicId: `${folder}/${publicId}`, timestamp, uploadPreset, signature: client.utils.api_sign_request(params, apiSecret) };
   }
 
@@ -859,7 +860,10 @@ export async function GET(request: NextRequest) {
       return reply({ listings });
     } catch (error) { return fail(error); }
   }
-  if (query.get("view") === "health") return reply({ status: "ok", configured: { firebase: Boolean(process.env.FIREBASE_ADMIN_JSON), razorpay: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET), cloudinary: Boolean(process.env.CLOUDINARY_API_SECRET) } });
+  if (query.get("view") === "health") {
+    const readiness = getProviderReadiness(process.env);
+    return reply({ status: "ok", readyForProduction: readiness.readyForProduction, configured: readiness.configured });
+  }
   return reply({ error: "Choose a supported view." }, 404);
 }
 
