@@ -2,7 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { NextRequest } from "next/server";
 import {
   ApiError, FieldValue, assertAdmin, cloudinaryClient, db, fail, identity, razorpay,
-  rateLimit, reply, requiredString, safeListing, safeRole, secondsNow, sendEmail, serverTimestamp,
+  rateLimit, reply, requiredString, safeListing, secondsNow, sendEmail, serverTimestamp,
   verifyCloudinaryImages,
 } from "@/lib/server";
 import { inspectMessage } from "@/lib/moderation";
@@ -14,7 +14,6 @@ export const dynamic = "force-dynamic";
 
 type Data = Record<string, unknown>;
 const appDb = () => db();
-const sellerRoles = ["first-hand-seller", "second-hand-seller"];
 
 function numberIn(value: unknown, label: string, low: number, high: number) {
   const num = Number(value);
@@ -252,7 +251,7 @@ async function action(user: Awaited<ReturnType<typeof identity>>, data: Data) {
   const limits: Record<string, [number, number]> = {
     "listing.create": [5, 3600], "order.create": [8, 60], "chat.send": [30, 60],
     "listing.improve": [10, 60], "report.create": [10, 3600], "promotion.create": [3, 60], "membership.create": [3, 3600],
-    "uploads.sign": [30, 60], "profile.save": [5, 3600],
+    "uploads.sign": [30, 60], "profile.save": [5, 3600], "delivery.partner.apply": [3, 3600],
   };
   if (limits[op]) await rateLimit(uid, op, limits[op][0], limits[op][1]);
   if (!op.startsWith("admin.") && !["profile.me", "profile.save", "profile.delete.request"].includes(op)) {
@@ -263,7 +262,6 @@ async function action(user: Awaited<ReturnType<typeof identity>>, data: Data) {
   if (op === "profile.save") {
     if (data.termsAccepted !== true) throw new ApiError(400, "Accept the Terms and Privacy Policy to create your profile.");
     const name = requiredString(data.name, "Full name", 100);
-    const role = safeRole(data.role);
     const phone = requiredString(data.phone, "Phone number", 32).replace(/[^\d+]/g, "");
     if (!/^(?:\+?91)?[6-9]\d{9}$/.test(phone)) throw new ApiError(400, "Enter a valid Indian phone number.");
     let photo: { publicId: string; url: string } | null = null;
@@ -279,19 +277,41 @@ async function action(user: Awaited<ReturnType<typeof identity>>, data: Data) {
     const now = serverTimestamp();
     const existing = await store.collection("profiles").doc(uid).get();
     if (existing.exists && existing.get("status") === "suspended") throw new ApiError(403, "This account is suspended. Contact support for help.");
+    const role = existing.exists ? String(existing.get("role") || "buyer") : "buyer";
+    const oldPrivate = await store.collection("privateProfiles").doc(uid).get();
     const profile = { uid, name, role, photo: photo || existing.get("photo") || null, status: existing.get("status") || "active", createdAt: existing.get("createdAt") || now, updatedAt: now };
     await store.collection("profiles").doc(uid).set(profile, { merge: true });
     await store.collection("privateProfiles").doc(uid).set({
       email: String(user.email || ""), phone,
       phoneVerified: Boolean(user.phone_number && String(user.phone_number).replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "") === phone.replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "")),
-      blockHome: role === "delivery-partner" ? requiredString(data.blockHome, "Block or home details", 160) : "",
-      preferredFeePaise: role === "delivery-partner" ? numberIn(data.deliveryFeePaise || 0, "Delivery fee", 0, 10000000) : 0,
-      availability: role === "delivery-partner" ? requiredString(data.availability || "Available on request", "Availability", 120) : "",
+      blockHome: role === "delivery-partner" ? String(oldPrivate.get("blockHome") || "") : "",
+      preferredFeePaise: role === "delivery-partner" ? Number(oldPrivate.get("preferredFeePaise") || 0) : 0,
+      availability: role === "delivery-partner" ? String(oldPrivate.get("availability") || "Available on request") : "",
       updatedAt: now,
     }, { merge: true });
     if (role === "delivery-partner" && !existing.get("deliveryApproved")) await store.collection("profiles").doc(uid).set({ deliveryApproved: false }, { merge: true });
     await sendEmail("new-registration", { user_name: name, user_email: String(user.email || ""), user_type: role });
     return { profile: safeProfile(profile, uid), deliveryApproval: role === "delivery-partner" ? "pending" : "not-required" };
+  }
+
+  if (op === "delivery.partner.apply") {
+    const profile = await userProfile(uid);
+    const privateRef = store.collection("privateProfiles").doc(uid);
+    const privateProfile = await privateRef.get();
+    if (!privateProfile.exists || !privateProfile.get("phone")) throw new ApiError(409, "Save your phone number in your account before applying.");
+    if (profile.deliveryApproved === true) throw new ApiError(409, "This account is already approved for delivery work.");
+    const blockHome = requiredString(data.blockHome, "Block or home", 160);
+    const preferredFeePaise = numberIn(data.deliveryFeePaise ?? 0, "Preferred delivery fee", 0, 10000000);
+    const availability = requiredString(data.availability, "Availability", 120);
+    await privateRef.set({ blockHome, preferredFeePaise, availability, updatedAt: serverTimestamp() }, { merge: true });
+    await store.collection("profiles").doc(uid).set({ role: "delivery-partner", deliveryApproved: false, updatedAt: serverTimestamp() }, { merge: true });
+    await sendEmail("delivery-application", {
+      user_name: String(profile.name || "Member"),
+      user_email: String(privateProfile.get("email") || user.email || ""),
+      user_type: "delivery-partner application",
+      preferred_fee: String(Math.round(preferredFeePaise / 100)),
+    });
+    return { status: "pending", message: "Application sent. Admin approval is needed before you can accept delivery jobs." };
   }
 
   if (op === "profile.me") {
@@ -322,7 +342,6 @@ async function action(user: Awaited<ReturnType<typeof identity>>, data: Data) {
 
   if (op === "listing.create") {
     const profile = await userProfile(uid);
-    if (!sellerRoles.includes(String(profile.role))) throw new ApiError(403, "Choose a seller account type to publish a listing.");
     const title = requiredString(data.title, "Product name", 100);
     if (data.termsAccepted !== true) throw new ApiError(400, "Accept the listing terms before submitting.");
     const description = requiredString(data.description, "Description", 2400);
@@ -345,10 +364,12 @@ async function action(user: Awaited<ReturnType<typeof identity>>, data: Data) {
       sellerUid: uid, sellerName: String(profile.name), sellerPhoto: profile.photo || null,
       title, description, category, pricePaise, listingType, condition, photos, pickupBlock,
       startAt, endAt, promotionRequested: data.promote === true, promotionStatus: data.promote === true ? "requested" : "none",
-      promotedUntil: 0, memberPromotedUntil: memberUntil, status: "pending-review", moderationReason: "", createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+      promotedUntil: 0, memberPromotedUntil: memberUntil, status: "active", moderationReason: "", createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
     });
-    await sendEmail("listing-submitted", { listing_id: ref.id, listing_title: title, seller_name: String(profile.name), promotion_requested: data.promote === true ? "₹40 for 2 days" : "no" });
-    return { listingId: ref.id, status: "pending-review", message: "Your listing was submitted for review. If approved, it starts immediately and remains visible until the selected end date. A promoted listing starts only after payment is verified." };
+    await sendEmail("listing-published", { listing_id: ref.id, listing_title: title, seller_name: String(profile.name), listing_status: "live", promotion_requested: data.promote === true ? "₹40 for 2 days — payment needed" : "no" });
+    return { listingId: ref.id, status: "active", message: data.promote === true
+      ? "Your listing is live now. To activate the ₹40 promotion for 2 days, open My account and complete the payment."
+      : "Your listing is live now and visible in search until its end date." };
   }
 
   if (op === "listing.mine") {
